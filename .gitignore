@@ -3,5 +3,6 @@
 *.pid
 *.exe
 *.tmp
+config.json
 pending-desktop*.json
 AccountBackups/

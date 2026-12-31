@@ -1,3 +1,4 @@
+if (-not ('ValorantResolutionMode' -as [type])) {
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
@@ -172,19 +173,25 @@ public static class ValorantResolutionMode
         return ChangeDisplaySettingsExW(device, data, IntPtr.Zero, flags, IntPtr.Zero);
     }
 
-    public static Mode HighestSupported(IEnumerable<Mode> modes, Mode desktop, uint height, Func<Mode, bool> accepts)
+    public static Mode HighestSupported(IEnumerable<Mode> modes, Mode desktop, uint width, uint height, Func<Mode, bool> accepts)
     {
-        return modes.Where(mode => mode.Width == 1280 && mode.Height == height &&
+        return modes.Where(mode => mode.Width == width && mode.Height == height &&
                                   mode.Depth == desktop.Depth && mode.Orientation == desktop.Orientation &&
                                   mode.Hz > 1 && (mode.Flags & 2) == 0)
                     .OrderByDescending(mode => mode.Hz)
                     .FirstOrDefault(accepts);
     }
 
+    public static Mode HighestSupported(IEnumerable<Mode> modes, Mode desktop, uint height, Func<Mode, bool> accepts)
+    {
+        return HighestSupported(modes, desktop, 1280, height, accepts);
+    }
+
     static bool IsAffectedDell(IEnumerable<string> monitorIds)
     {
-        return monitorIds.Any(id => id.IndexOf("DELD08E", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                    id.IndexOf("SE2417HG", StringComparison.OrdinalIgnoreCase) >= 0);
+        return monitorIds != null && monitorIds.Any(id =>
+            id.IndexOf("DELD08E", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            id.IndexOf("SE2417HG", StringComparison.OrdinalIgnoreCase) >= 0);
     }
 
     public static uint RefreshCapFor(IEnumerable<string> monitorIds, IEnumerable<Mode> modes, Mode desktop)
@@ -192,12 +199,17 @@ public static class ValorantResolutionMode
         if (IsAffectedDell(monitorIds)) return 60;
         // If Windows cannot identify the monitor, avoid faster reduced-resolution
         // timings on displays that only expose up to 60 Hz at their desktop size.
-        if (!monitorIds.Any() && desktop.Hz <= 60 && !modes.Any(mode => mode.Width == desktop.Width &&
+        if ((monitorIds == null || !monitorIds.Any()) && desktop.Hz <= 60 && !modes.Any(mode => mode.Width == desktop.Width &&
             mode.Height == desktop.Height && mode.Hz > 60)) return 60;
         return UInt32.MaxValue;
     }
 
     public static Plan GetPlan()
+    {
+        return GetPlan(1280, 960, 1280, 882, true, 0);
+    }
+
+    public static Plan GetPlan(uint targetWidth, uint targetHeight, uint guideWidth, uint guideHeight, bool useGuide, uint userMaxRefreshHz)
     {
         var source = FindDisplay(null);
         var desktop = ReadCurrent(source.Name);
@@ -211,13 +223,46 @@ public static class ValorantResolutionMode
 
         var monitors = MonitorIds(source.Name);
         uint cap = RefreshCapFor(monitors, modes, desktop);
+        if (userMaxRefreshHz > 0 && userMaxRefreshHz < cap) cap = userMaxRefreshHz;
+
         Func<Mode, bool> accepts = mode => mode.Hz <= cap && Change(source.Name, mode, TestMode) == 0;
-        var target = HighestSupported(modes, desktop, 960, accepts);
+        var target = HighestSupported(modes, desktop, targetWidth, targetHeight, accepts);
+        Mode guide = null;
+        if (useGuide && target != null && guideWidth > 0 && guideHeight > 0 &&
+            (guideWidth != targetWidth || guideHeight != targetHeight))
+        {
+            guide = HighestSupported(modes, desktop, guideWidth, guideHeight, accepts);
+        }
+
         return new Plan {
             Device = source.Name, Identity = Identify(source), Desktop = desktop, Target = target,
-            Guide = target == null ? null : HighestSupported(modes, desktop, 882, accepts),
-            RefreshCap = cap, Monitors = monitors
+            Guide = guide, RefreshCap = cap, Monitors = monitors
         };
+    }
+
+    public static string[] ListSupportedResolutions(uint userMaxRefreshHz)
+    {
+        var source = FindDisplay(null);
+        var desktop = ReadCurrent(source.Name);
+        var modes = new List<Mode>();
+        for (uint index = 0; ; index++)
+        {
+            var mode = Read(source.Name, index);
+            if (mode == null) break;
+            modes.Add(mode);
+        }
+        var monitors = MonitorIds(source.Name);
+        uint cap = RefreshCapFor(monitors, modes, desktop);
+        if (userMaxRefreshHz > 0 && userMaxRefreshHz < cap) cap = userMaxRefreshHz;
+
+        return modes.Where(m => m.Depth == desktop.Depth && m.Orientation == desktop.Orientation &&
+                                m.Hz > 1 && m.Hz <= cap && (m.Flags & 2) == 0)
+                    .GroupBy(m => m.Width + "x" + m.Height)
+                    .Select(g => g.OrderByDescending(m => m.Hz).First())
+                    .OrderByDescending(m => m.Width)
+                    .ThenByDescending(m => m.Height)
+                    .Select(m => m.ToString())
+                    .ToArray();
     }
 
     public static Mode Decode(string encoded)
@@ -259,3 +304,4 @@ public static class ValorantResolutionMode
     }
 }
 '@
+}

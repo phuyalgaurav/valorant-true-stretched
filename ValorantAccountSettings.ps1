@@ -1,15 +1,24 @@
 function ConvertTo-ValorantDisplaySettings {
-    param([AllowEmptyString()][string]$Text,[switch]$PreserveDisplayMode,[switch]$UseGuide)
-    $startupHeight=if ($UseGuide) { '882' } else { '960' }
+    param(
+        [AllowEmptyString()][string]$Text,
+        [int]$Width = 1280,
+        [int]$Height = 960,
+        [int]$GuideWidth = 1280,
+        [int]$GuideHeight = 882,
+        [switch]$PreserveDisplayMode,
+        [switch]$UseGuide
+    )
+    $startupWidth  = if ($UseGuide -and $GuideWidth -gt 0)  { [string]$GuideWidth }  else { [string]$Width }
+    $startupHeight = if ($UseGuide -and $GuideHeight -gt 0) { [string]$GuideHeight } else { [string]$Height }
     $desired = [ordered]@{
         FullscreenMode='1'; LastConfirmedFullscreenMode='1'; PreferredFullscreenMode='1'
         bShouldLetterbox='False'; bLastConfirmedShouldLetterbox='False'
         WindowPosX='0'; WindowPosY='0'
         # Use the same resolution the watcher applies at launch.
-        ResolutionSizeX='1280'; ResolutionSizeY=$startupHeight
-        LastUserConfirmedResolutionSizeX='1280'; LastUserConfirmedResolutionSizeY=$startupHeight
-        DesiredScreenWidth='1280'; DesiredScreenHeight=$startupHeight
-        LastUserConfirmedDesiredScreenWidth='1280'; LastUserConfirmedDesiredScreenHeight=$startupHeight
+        ResolutionSizeX=$startupWidth; ResolutionSizeY=$startupHeight
+        LastUserConfirmedResolutionSizeX=$startupWidth; LastUserConfirmedResolutionSizeY=$startupHeight
+        DesiredScreenWidth=$startupWidth; DesiredScreenHeight=$startupHeight
+        LastUserConfirmedDesiredScreenWidth=$startupWidth; LastUserConfirmedDesiredScreenHeight=$startupHeight
     }
     if ($PreserveDisplayMode -and !$UseGuide) {
         foreach ($key in @('FullscreenMode','LastConfirmedFullscreenMode','PreferredFullscreenMode')) {
@@ -59,6 +68,10 @@ function Update-ValorantAccountSettings {
     param(
         [Parameter(Mandatory)][string]$ConfigRoot,
         [Parameter(Mandatory)][string]$BackupDirectory,
+        [int]$Width = 1280,
+        [int]$Height = 960,
+        [int]$GuideWidth = 1280,
+        [int]$GuideHeight = 882,
         [switch]$PreserveDisplayMode,
         [switch]$UseGuide
     )
@@ -113,7 +126,7 @@ function Update-ValorantAccountSettings {
                 $beforeStamp=$beforeFile.LastWriteTimeUtc.Ticks; $beforeLength=$beforeFile.Length
                 $before=[IO.File]::ReadAllText($path)
             }
-            $after=ConvertTo-ValorantDisplaySettings -Text $before -PreserveDisplayMode:$PreserveDisplayMode -UseGuide:$UseGuide
+            $after=ConvertTo-ValorantDisplaySettings -Text $before -Width $Width -Height $Height -GuideWidth $GuideWidth -GuideHeight $GuideHeight -PreserveDisplayMode:$PreserveDisplayMode -UseGuide:$UseGuide
             if ($after -ceq $before) { continue }
             $relative=$path.Substring($root.Length).TrimStart('\')
             $backup=Join-Path $BackupDirectory $relative
@@ -125,7 +138,7 @@ function Update-ValorantAccountSettings {
                 } else { [IO.File]::WriteAllText($backup+'.was-missing','Created by VALORANT display-profile watcher.') }
             }
             New-Item -ItemType Directory -Path (Split-Path $path -Parent) -Force | Out-Null
-            $temporary=Join-Path (Split-Path $path -Parent) ('.codex-display-'+[Guid]::NewGuid().ToString('N')+'.tmp')
+            $temporary=Join-Path (Split-Path $path -Parent) ('.valots-display-'+[Guid]::NewGuid().ToString('N')+'.tmp')
             [IO.File]::WriteAllText($temporary,$after,[Text.UTF8Encoding]::new($false))
             # Do not replace a config that changed while it was being read.
             if ($exists) {
@@ -147,3 +160,50 @@ function Update-ValorantAccountSettings {
     }
 }
 
+function Restore-ValorantAccountSettings {
+    param(
+        [Parameter(Mandatory)][string]$ConfigRoot,
+        [Parameter(Mandatory)][string]$BackupDirectory
+    )
+    if (!(Test-Path -LiteralPath $BackupDirectory)) { return }
+    $backupRoot = [IO.Path]::GetFullPath($BackupDirectory).TrimEnd('\')
+    foreach ($file in (Get-ChildItem -LiteralPath $backupRoot -Recurse -File -ErrorAction SilentlyContinue)) {
+        if ($file.Name.EndsWith('.attributes')) { continue }
+        $relative = $file.FullName.Substring($backupRoot.Length).TrimStart('\')
+        if ($file.Name.EndsWith('.was-missing')) {
+            $targetRelative = $relative.Substring(0, $relative.Length - '.was-missing'.Length)
+            $target = Join-Path $ConfigRoot $targetRelative
+            if (Test-Path -LiteralPath $target) {
+                try {
+                    $item = Get-Item -LiteralPath $target
+                    if ($item.IsReadOnly) { $item.IsReadOnly = $false }
+                    Remove-Item -LiteralPath $target -Force
+                    [pscustomobject]@{ Path = $target; Status = 'RemovedSeeded' }
+                } catch {
+                    [pscustomobject]@{ Path = $target; Status = 'Error'; Reason = $_.Exception.Message }
+                }
+            }
+            continue
+        }
+        $target = Join-Path $ConfigRoot $relative
+        try {
+            $parent = Split-Path -Path $target -Parent
+            if ($parent) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+            if (Test-Path -LiteralPath $target) {
+                $existing = Get-Item -LiteralPath $target
+                if ($existing.IsReadOnly) { $existing.IsReadOnly = $false }
+            }
+            Copy-Item -LiteralPath $file.FullName -Destination $target -Force
+            $attrFile = $file.FullName + '.attributes'
+            if (Test-Path -LiteralPath $attrFile) {
+                $attrVal = 0
+                if ([int]::TryParse(([IO.File]::ReadAllText($attrFile).Trim()), [ref]$attrVal)) {
+                    (Get-Item -LiteralPath $target).Attributes = [IO.FileAttributes]$attrVal
+                }
+            }
+            [pscustomobject]@{ Path = $target; Status = 'Restored' }
+        } catch {
+            [pscustomobject]@{ Path = $target; Status = 'Error'; Reason = $_.Exception.Message }
+        }
+    }
+}

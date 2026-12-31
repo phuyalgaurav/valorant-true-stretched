@@ -27,7 +27,8 @@ function Save-ValorantDesktopRecord([string]$directory, $plan, $desktop) {
 }
 
 function Restore-ValorantDesktopRecords([string]$directory) {
-    $records=Get-ChildItem -LiteralPath $directory -Filter 'pending-desktop*.json' -File
+    if (!(Test-Path -LiteralPath $directory -PathType Container)) { return }
+    $records=Get-ChildItem -LiteralPath $directory -Filter 'pending-desktop*.json' -File -ErrorAction SilentlyContinue
     foreach ($record in $records) {
         $device='unknown display'
         try {
