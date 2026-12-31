@@ -20,6 +20,8 @@ Automatic Windows display-resolution switcher for playing **VALORANT in True Str
    - Keep **`Run automatically on every Windows startup`** checked.
    - Click **Install & Start**.
 
+![VALORANT True Stretched GUI](docs/images/gui-setup.jpg)
+
 That's it — you can close the GUI. The background watcher now starts automatically every time you sign in to Windows, switches to true stretched whenever you launch VALORANT, and restores your normal desktop resolution as soon as VALORANT exits.
 
 ---
@@ -27,6 +29,8 @@ That's it — you can close the GUI. The background watcher now starts automatic
 ## Step 1: GPU Scaling & Custom Resolution Setup (All GPUs)
 
 This tool switches Windows to an existing display mode on your **primary monitor** (it does not create driver timings itself). To avoid black bars and make sure `1280x960` (or your chosen resolution) is available:
+
+![NVIDIA Control Panel and AMD Adrenalin GPU Scaling Settings](docs/images/gpu-scaling-guide.jpg)
 
 ### NVIDIA
 1. Open **NVIDIA Control Panel**.
@@ -63,6 +67,8 @@ If your GPU control panel hides custom resolutions (common on some laptops or HD
 ---
 
 ## Step 2: Running Automatically on Every Windows Startup
+
+![Launching Start-GUI.bat and Verifying Automatic Windows Startup](docs/images/windows-startup-guide.jpg)
 
 ### Method 1: Automatic Setup (Recommended — Built In)
 When you check **`Run automatically on every Windows startup`** in `Start-GUI.bat` and click **Install & Start** (or double-click `Install.bat`):
