@@ -1,0 +1,7 @@
+*.log
+*.log.previous
+*.pid
+*.exe
+*.tmp
+pending-desktop*.json
+AccountBackups/
