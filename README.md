@@ -15,10 +15,9 @@ Automatic Windows display-resolution switcher for playing **VALORANT in True Str
 3. Double-click **`Start-GUI.bat`**.
    > If Windows SmartScreen asks *"Windows protected your PC"*, click **More info → Run anyway**.
 4. In the GUI:
-   - Pick your stretched resolution preset (e.g. **`1280 x 960`**) or choose **Custom...**.
-   - Click **Preview Display Modes** to verify Windows detects the resolution and refresh rate on your primary monitor.
-   - Keep **`Run automatically on every Windows startup`** checked.
-   - Click **Install & Start**.
+   - Pick your stretched resolution (default **`1280 x 960 (Recommended)`**).
+   - Keep **`Run automatically on Windows startup`** checked.
+   - Click **`Enable True Stretched`**.
 
 ![VALORANT True Stretched GUI](docs/images/gui-setup.jpg)
 
@@ -40,7 +39,7 @@ This tool switches Windows to an existing display mode on your **primary monitor
    - Perform scaling on: **GPU**.
    - Check **Override the scaling mode set by games and programs**.
    - Click **Apply**.
-3. If `1280x960` is not listed when you click **Preview Display Modes** in the GUI:
+3. If the GUI says `1280x960 not found`:
    - Go to **Display → Change resolution → Customize... → Create Custom Resolution...**
    - Enter **Horizontal pixels:** `1280`, **Vertical lines:** `960`, and your monitor's refresh rate → **Test** → **Save**.
 
@@ -62,7 +61,7 @@ This tool switches Windows to an existing display mode on your **primary monitor
 If your GPU control panel hides custom resolutions (common on some laptops or HDMI monitors):
 1. Download **CRU (Custom Resolution Utility)**, select your primary monitor, and add `1280x960` under **Detailed resolutions** or **Standard resolutions**.
 2. Run `restart64.exe` (included with CRU) or reboot Windows.
-3. Click **Preview Display Modes** in `Start-GUI.bat` to confirm Windows now lists `1280x960`.
+3. Click **Refresh** in `Start-GUI.bat` to confirm it shows `Display ready: ... → 1280x960`.
 
 ---
 
@@ -71,7 +70,7 @@ If your GPU control panel hides custom resolutions (common on some laptops or HD
 ![Launching Start-GUI.bat and Verifying Automatic Windows Startup](docs/images/windows-startup-guide.jpg)
 
 ### Method 1: Automatic Setup (Recommended — Built In)
-When you check **`Run automatically on every Windows startup`** in `Start-GUI.bat` and click **Install & Start** (or double-click `Install.bat`):
+When you check **`Run automatically on Windows startup`** in `Start-GUI.bat` and click **Enable True Stretched** (or double-click `Install.bat`):
 
 1. Scripts are installed to `%LOCALAPPDATA%\ValorantTrueStretched` and automatically unblocked (`Unblock-File`).
 2. A silent launcher is created (`ValorantResolutionLauncher.exe` via Windows' built-in `.NET` compiler, or `Launch-Hidden.vbs` via `wscript.exe` as an automatic fallback) so **no black PowerShell window flashes**.
@@ -109,16 +108,16 @@ If you prefer to configure startup yourself:
 6. Click **OK**.
 
 ### Verifying Startup After Reboot
-- Open **`Start-GUI.bat`** → check that **WATCHER STATUS** says **`Running`** and **WINDOWS STARTUP** says **`Enabled (Task Scheduler)`** or **`Enabled (Startup Folder)`**.
-- Or open `%LOCALAPPDATA%\ValorantTrueStretched\status.log` to see the timestamped startup and switch events.
+- Open **`Start-GUI.bat`** → check that the status pill says **`Active • Auto-startup ON`**.
+- Or open `%LOCALAPPDATA%\ValorantTrueStretched\status.log` (via **Open Logs** at the bottom of the GUI).
 
 ---
 
 ## Uninstalling / Disabling Startup
 
-- **Via GUI:** Double-click **`Start-GUI.bat`** → click **Stop & Uninstall** (or **Restore VALORANT Backups** to also restore your original `GameUserSettings.ini` files).
+- **Via GUI:** Double-click **`Start-GUI.bat`** → click **Turn Off & Uninstall**.
 - **Via One-Click Batch File:** Double-click **`Uninstall.bat`**.
-- **Via PowerShell (complete cleanup including logs & backups):**
+- **Via PowerShell (complete cleanup including logs & original `GameUserSettings.ini` backups):**
   ```powershell
   powershell -ExecutionPolicy Bypass -File .\Remove-ValorantResolution.ps1 -RestoreAccountBackups -PurgeData
   ```
@@ -202,8 +201,8 @@ Settings are stored in `%LOCALAPPDATA%\ValorantTrueStretched\config.json`:
 ## Troubleshooting
 
 - **I still see black bars:** Verify **GPU Scaling = On** and **Scaling Mode = Full-screen / Full Panel / Stretched** in your GPU driver (see Step 1), and check that VALORANT Video settings show **Windowed Fullscreen** + **Fill** (restart VALORANT once if it was a brand-new Riot account).
-- **Resolution shows as "not listed by Windows":** Add the resolution (e.g. `1280x960`) in NVIDIA Control Panel, AMD Adrenalin, Intel Graphics Command Center, or CRU, then click **Preview Display Modes** again.
+- **Resolution shows as "not found":** Add the resolution (e.g. `1280x960`) in NVIDIA Control Panel, AMD Adrenalin, Intel Graphics Command Center, or CRU, then click **Refresh** in the GUI.
 - **VALORANT runs as Administrator:** Supported — the watcher handles access-denied `StartTime` checks gracefully while running as a standard user.
-- **Desktop stuck on stretched after a crash/BSOD:** Open `Start-GUI.bat` and click **Restore Desktop Now**, or run `.\ValorantResolution.ps1 -RestoreNow`.
+- **Desktop stuck on stretched after a crash/BSOD:** Open `Start-GUI.bat` and click **Restore Desktop** at the bottom, or run `.\ValorantResolution.ps1 -RestoreNow`.
 - **Multiple monitors:** Set the monitor you play VALORANT on as your **Windows Main Display** in *Settings → System → Display* before launching the game.
 - **PowerShell says running scripts is disabled:** Always launch via `Start-GUI.bat`, `Install.bat`, or `powershell -ExecutionPolicy Bypass -File ...`.
